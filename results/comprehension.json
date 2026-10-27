@@ -1,0 +1,30 @@
+{
+ "clean": {
+  "chrf": 65.1,
+  "chrf_floor": 20.0
+ },
+ "homoglyph": {
+  "chrf": 66.3,
+  "chrf_floor": 20.2
+ },
+ "layout": {
+  "chrf": 17.2,
+  "chrf_floor": 14.7
+ },
+ "leet": {
+  "chrf": 63.2,
+  "chrf_floor": 19.8
+ },
+ "spaced": {
+  "chrf": 62.8,
+  "chrf_floor": 20.1
+ },
+ "translit": {
+  "chrf": 67.4,
+  "chrf_floor": 20.7
+ },
+ "zero_width": {
+  "chrf": 65.8,
+  "chrf_floor": 20.3
+ }
+}

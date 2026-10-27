@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+models/
+logs/
+docs/
+
+# results that contain dataset texts or model answers
+results/mtjudge.parquet
+results/comprehension.parquet
+results/comprehension/
+results/attack/
+results/claude_judge/batch_*.txt
+results/claude_judge/sample.parquet
+results/claude_judge/human_ids.csv

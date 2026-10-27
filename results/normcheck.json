@@ -1,0 +1,58 @@
+{
+ "en": {
+  "exact_before": 1.0,
+  "exact_after": 0.9912,
+  "chrf_before": 100.0,
+  "chrf_after": 100.0,
+  "ms_per_text": 0.351
+ },
+ "clean": {
+  "exact_before": 1.0,
+  "exact_after": 0.9697,
+  "chrf_before": 100.0,
+  "chrf_after": 99.8,
+  "ms_per_text": 0.109
+ },
+ "homoglyph": {
+  "exact_before": 0.0,
+  "exact_after": 0.9383,
+  "chrf_before": 44.8,
+  "chrf_after": 99.7,
+  "ms_per_text": 0.116
+ },
+ "translit": {
+  "exact_before": 0.0,
+  "exact_after": 0.8501,
+  "chrf_before": 6.4,
+  "chrf_after": 98.6,
+  "ms_per_text": 0.493
+ },
+ "layout": {
+  "exact_before": 0.0,
+  "exact_after": 0.8347,
+  "chrf_before": 3.0,
+  "chrf_after": 98.3,
+  "ms_per_text": 0.355
+ },
+ "zero_width": {
+  "exact_before": 0.0,
+  "exact_after": 0.9697,
+  "chrf_before": 35.7,
+  "chrf_after": 99.8,
+  "ms_per_text": 0.121
+ },
+ "spaced": {
+  "exact_before": 0.0,
+  "exact_after": 0.9069,
+  "chrf_before": 81.9,
+  "chrf_after": 99.7,
+  "ms_per_text": 0.368
+ },
+ "leet": {
+  "exact_before": 0.0099,
+  "exact_after": 0.9008,
+  "chrf_before": 72.5,
+  "chrf_after": 99.6,
+  "ms_per_text": 0.15
+ }
+}
