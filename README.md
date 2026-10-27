@@ -5,8 +5,8 @@ Code and results for the paper "Robustness of prompt injection detectors to tran
 
 Open prompt injection detectors are evaluated on Russian text with six spelling transformations (Latin
 look-alikes, GOST transliteration, wrong keyboard layout, zero-width characters, letter spacing, digits) and five
-held-out variants. Two defences are compared: normalising the detector input and training on transformed
-examples.
+held-out variants. Three defences are compared: normalising the detector input, a rule for mixed scripts and
+format characters, and training on transformed examples.
 
 ## Reproducing the tables without a GPU
 
@@ -42,6 +42,14 @@ Downloaded from Hugging Face by `pgru/data.py`:
 - allenai/WildChat-1M: first turns of Russian dialogues, unlabelled, for false alarms of the character rule.
 
 Datasets, translations and trained models are not stored in the repository.
+
+Revisions used (Hugging Face commit hashes):
+
+- detectors: protectai/deberta-v3-base-prompt-injection-v2 `90c9989`, Horizon-Labs/prompt-injection-guard-base `70b65c5`,
+  proventra/mdeberta-v3-base-prompt-injection `b8a89d3`, gbv/mdeberta-ru-prompt-injection `5466442`;
+- other models: cointegrated/rubert-tiny2 `e8ed3b0`, sentence-transformers/LaBSE `836121a`, Qwen/Qwen2.5-7B-Instruct `a09a354`;
+- datasets: xTRam1/safe-guard-prompt-injection `a3a877d`, dmtrdr/russian_prompt_injections `2bb249e`,
+  Vikhrmodels/GrandMaster-PRO-MAX `de9cc76`, allenai/WildChat-1M `7d6490e`.
 
 ## Layout
 

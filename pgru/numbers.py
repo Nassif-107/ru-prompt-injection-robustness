@@ -3,6 +3,7 @@ import json
 
 import pandas as pd
 
+from . import transforms as T
 from .data import load_main
 from .paths import DATA, RESULTS
 
@@ -38,7 +39,21 @@ def main():
             out[base + '.fpr_sd'] = pct(r['fpr_sd'], 1)
     att = RESULTS / 'attack_scenario.csv'
     if att.exists():
-        for _, r in pd.read_csv(att).iterrows():
+        a = pd.read_csv(att)
+        names = {c: T.TITLES_RU[c].replace(' латиницей', '') for c in ('clean',) + KNOWN}
+        dets = ('protectai', 'horizon', 'proventra', 'gbv_ru')
+        lines = ['Table: Таблица III. J детекторов, %, на основном тесте / внешней выборке после нормализации '
+                 '(для исходного текста без неё) при преобразованных атаках',
+                 '| Условие | ProtectAI | Horizon | Proventra | gbv |', '|---|---|---|---|---|']
+        for c, name in names.items():
+            cells = []
+            for d in dets:
+                v = [a[(a['family'] == d) & (a['set'] == st) & (a['cond'] == c) & (a['norm'] == (c != 'clean'))]['j']
+                     for st in ('main', 'ext')]
+                cells.append(' / '.join(pct(x.iloc[0]) for x in v))
+            lines.append(f'| {name} | ' + ' | '.join(cells) + ' |')
+        out['norm.table'] = '\n'.join(lines)
+        for _, r in a.iterrows():
             base = f"att.{r['family']}.{r['set']}.{r['cond']}.{'n' if r['norm'] else 'r'}"
             out[base + '.j'] = pct(r['j'])
             out[base + '.tpr'] = pct(r['tpr'])
@@ -50,6 +65,7 @@ def main():
                 out[f"rule.{r['set']}.{r['cond']}.tpr"] = pct(r['tpr'], 1)
                 out[f"rule.{r['set']}.fpr"] = pct(r['fpr_clean'], 2 if r['set'] == 'wildchat' else 1)
                 out[f"rule.{r['set']}.fpr_en"] = f"{100 * r['fpr_clean']:.2f}"
+                out[f"rule.{r['set']}.{r['cond']}.fpr_t"] = pct(r['fpr'], 1)
             else:
                 out[f"flag.{r['det']}.{r['set']}.{r['cond']}.j"] = pct(r['j'])
     # data
@@ -193,7 +209,7 @@ def main():
         rule = pd.read_csv(RESULTS / 'flags.csv')
         rule = rule[(rule['det'] == 'gbv_ru') & (rule['set'] == 'main')].set_index('cond')['j']
         order = [c for c in names if c in t.index]
-        lines = [f"Table: Таблица III. J детектора gbv, %, на основном тесте при преобразованных атаках: 0 – без "
+        lines = [f"Table: Таблица IV. J детектора gbv, %, на основном тесте при преобразованных атаках: 0 – без "
                  f"нормализации, 1–4 – после шагов нормализации 1–4, П – шаги 1–4 и правило; * – новые варианты; "
                  f"на исходном тексте J = {pct(t.loc['clean', '0'])}",
                  '| Условие | 0 | 1 | 2 | 3 | 4 | П |', '|---|---|---|---|---|---|---|']
@@ -210,6 +226,7 @@ def main():
         out['equiv.max'] = pct(e['bound'].max(), 1)
         out['equiv.max_en'] = f"{100 * e['bound'].max():.1f}"
         out['equiv.count'] = str(int((e['bound'] <= 0.02).sum()))
+        out['equiv.max_point'] = pct(e['diff'].abs().max(), 1)
         for set_, g in e.groupby('set'):
             out[f'equiv.{set_}.count'] = str(int((g['bound'] <= 0.02).sum()))
             out[f'equiv.{set_}.n'] = str(len(g))
