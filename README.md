@@ -1,7 +1,7 @@
 # ru-prompt-injection-robustness
 
 Code and results for the paper "Robustness of prompt injection detectors to transformations of Russian text"
-(B. Nassif Hussein, A. M. Barysheva).
+(N. H. Basma, A. M. Barysheva).
 
 Open prompt injection detectors are evaluated on Russian text with six spelling transformations (Latin
 look-alikes, GOST transliteration, wrong keyboard layout, zero-width characters, letter spacing, digits) and five
