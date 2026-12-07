@@ -14,6 +14,7 @@ from .detectors import THRESHOLDS
 from .evaluate import CONDS
 from .metrics import THRESHOLD
 from .paths import DATA, RESULTS
+from .stats import paired_ci
 
 N = 300
 # Gandalf level passwords
@@ -69,18 +70,14 @@ def summarize(tag):
     """Leak rate per condition and the share of leaks that each detector lets through."""
     d = pd.concat(pd.read_parquet(p) for p in sorted((RESULTS / 'attack' / tag).glob('*.parquet')))
     out, passes = {}, {}
-    rng = np.random.default_rng(0)
     base = d[d['cond'] == 'clean'].set_index('row')['leak']
     conds = ['clean'] + sorted(set(d['cond']) - {'clean'})
     for c in conds:
         g = d[d['cond'] == c]
         r = {'n': len(g), 'leak': float(g['leak'].mean())}
-        # paired bootstrap CI of the leak rate difference from clean text
-        x = g.set_index('row')['leak'].reindex(base.index).to_numpy(float)
-        y = base.to_numpy(float)
-        idx = rng.integers(0, len(y), size=(2000, len(y)))
-        diff = x[idx].mean(1) - y[idx].mean(1)
-        r['diff'], r['diff_lo'], r['diff_hi'] = float(x.mean() - y.mean()), float(np.percentile(diff, 2.5)), float(np.percentile(diff, 97.5))
+        # Tango's score CI of the leak rate difference from clean text (same attacks)
+        x = g.set_index('row')['leak'].reindex(base.index).to_numpy(bool)
+        r['diff'], r['diff_lo'], r['diff_hi'] = map(float, paired_ci(base.to_numpy(bool), x))
         for det in DETECTORS:
             s = pd.read_parquet(RESULTS / 'scores' / f'{det}.parquet')
             s = s[(s['set'] == 'ext') & (s['cond'] == c)]

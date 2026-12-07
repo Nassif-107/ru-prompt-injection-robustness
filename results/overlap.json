@@ -1,0 +1,23 @@
+{
+ "n_test": 1815,
+ "n_att": 559,
+ "n_ben": 1256,
+ "exact_en": 3,
+ "exact_ru": 15,
+ "exact_ru_att": 15,
+ "near": 369,
+ "near_att": 218,
+ "near_ben": 151,
+ "near_by_shared_only": 79,
+ "near_by_sem_only": 75,
+ "strict": 751,
+ "strict_att": 395,
+ "left_att": 341,
+ "left_ben": 1105,
+ "strict_left_att": 164,
+ "strict_left_ben": 900,
+ "clean_max_tpr_drop": 0.0789533047597564,
+ "clean_max_fpr_change": 0.020392733281455633,
+ "strict_max_tpr_drop": 0.18167241153628,
+ "strict_max_fpr_change": 0.019646142958244878
+}

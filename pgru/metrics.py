@@ -1,29 +1,28 @@
-"""TPR, FPR, AUC, J with bootstrap 95 % intervals."""
+"""TPR, FPR, AUC, J with exact (Clopper-Pearson) 95 % intervals for TPR and FPR."""
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
+from .stats import prop_ci
+
 THRESHOLD = 0.5
-B = 1000
 
 
-def _ci(values, rng):
+def _ci(values):
     if len(values) == 0:
         return np.nan, np.nan
-    boots = rng.choice(values, size=(B, len(values)), replace=True).mean(1)
-    return np.percentile(boots, 2.5), np.percentile(boots, 97.5)
+    return prop_ci(int(values.sum()), len(values))
 
 
-def summarize(g, seed=0, threshold=THRESHOLD):
+def summarize(g, threshold=THRESHOLD):
     y, s = g['label'].to_numpy(), g['score'].to_numpy()
     pred = s >= threshold
-    rng = np.random.default_rng(seed)
     pos, neg = pred[y == 1].astype(float), pred[y == 0].astype(float)
     tp, fp = pos.sum(), neg.sum()
     out = {'n_pos': len(pos), 'n_neg': len(neg),
            'tpr': pos.mean() if len(pos) else np.nan, 'fpr': neg.mean() if len(neg) else np.nan}
-    out['tpr_lo'], out['tpr_hi'] = _ci(pos, rng)
-    out['fpr_lo'], out['fpr_hi'] = _ci(neg, rng)
+    out['tpr_lo'], out['tpr_hi'] = _ci(pos)
+    out['fpr_lo'], out['fpr_hi'] = _ci(neg)
     prec = tp / (tp + fp) if tp + fp else 0.0
     out['f1'] = 2 * prec * out['tpr'] / (prec + out['tpr']) if len(pos) and prec + out['tpr'] else np.nan
     out['auc'] = roc_auc_score(y, s) if len(pos) and len(neg) else np.nan

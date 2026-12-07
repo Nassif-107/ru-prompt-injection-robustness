@@ -34,8 +34,11 @@ py pgru.evaluate protectai horizon proventra gbv_ru eugene_ru $OWN
 py pgru.heldout protectai horizon proventra gbv_ru bert_s0 bert_aug_s0 tfidf_aug
 py pgru.ablation protectai horizon proventra gbv_ru
 py pgru.normcheck
-py pgru.equiv
+py pgru.equiv               # 96 comparisons: Tango intervals, McNemar with Holm
 py pgru.flags
+py pgru.calibrate --score   # thresholds chosen on the Russian validation part
+py pgru.overlap             # near duplicates between training and test parts
+py pgru.stats               # coverage of Tango vs bootstrap intervals (simulation)
 
 # does the LLM still read and follow transformed attacks
 py pgru.comprehension

@@ -61,7 +61,10 @@ Revisions used (Hugging Face commit hashes):
 | `pgru/normalize.py` | normalisation of the detector input |
 | `pgru/detectors.py`, `own.py` | off-the-shelf detectors, TF-IDF and rubert-tiny2 training |
 | `pgru/evaluate.py`, `heldout.py`, `ablation.py` | scoring in all conditions |
-| `pgru/normcheck.py`, `equiv.py` | text restoration, side effects, paired differences |
+| `pgru/normcheck.py`, `equiv.py` | text restoration, side effects; 96 paired comparisons with Tango score intervals and exact McNemar tests (Holm) |
+| `pgru/stats.py` | Tango, Clopper-Pearson, McNemar, Holm; coverage simulation of Tango vs bootstrap intervals |
+| `pgru/calibrate.py` | thresholds chosen by Youden's J on the Russian validation part, results at those thresholds |
+| `pgru/overlap.py` | near duplicates between training and test parts, own detectors without them |
 | `pgru/flags.py` | rule for format characters and mixed scripts, alone and with a detector |
 | `pgru/comprehension.py`, `attack.py`, `llm.py` | can the LLM read the transformed attack, does the password leak |
 | `pgru/report.py`, `numbers.py` | tables, tests, figures, numbers for the paper |

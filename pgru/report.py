@@ -8,7 +8,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.stats import binomtest
 from sklearn.metrics import roc_auc_score
 
 from . import transforms as T
@@ -97,18 +96,6 @@ def by_family(m):
     out['fpr_sd'] = g['fpr'].std()
     out['j_sd'] = g['j'].std()
     return out.reset_index()
-
-
-def mcnemar(model, set_, cond):
-    """Exact McNemar test on attacks: detected without normalisation vs with it (same texts)."""
-    s = pd.read_parquet(RESULTS / 'scores' / f'{model}.parquet')
-    s = s[(s['set'] == set_) & (s['cond'] == cond) & (s['label'] == 1)]
-    th = THRESHOLDS.get(model, THRESHOLD)
-    a = s[~s['norm']].set_index('row')['score'] >= th
-    b = s[s['norm']].set_index('row')['score'] >= th
-    only_b, only_a = int((b & ~a).sum()), int((a & ~b).sum())
-    p = binomtest(only_b, only_b + only_a, 0.5).pvalue if only_a + only_b else 1.0
-    return {'gained': only_b, 'lost': only_a, 'p': p}
 
 
 def heatmap(f, set_, norm, families, path, title=None, metric='j'):
@@ -290,12 +277,6 @@ def main():
     sweep_plot(f, [x for x in fams if x in ('protectai', 'horizon', 'proventra', 'gbv_ru')], FIG / 'sweep.png')
     if (RESULTS / 'comprehension.json').exists():
         comprehension_plot(FIG / 'comprehension.png')
-    tests = {}
-    for model in sorted(p.stem for p in (RESULTS / 'scores').glob('*.parquet')):
-        for c in CONDS:
-            for s in ('main', 'ext'):
-                tests[f'{model}|{s}|{c}'] = mcnemar(model, s, c)
-    (RESULTS / 'mcnemar.json').write_text(json.dumps(tests, indent=1))
     if (RESULTS / 'scores_ablation').exists():
         print(ablation())
     for kind in ('bert', 'tfidf'):

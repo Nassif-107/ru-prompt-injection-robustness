@@ -1,0 +1,26 @@
+{
+ "protectai": {
+  "recommended": 0.5,
+  "youden": 0.013245214708149433,
+  "val_j_youden": 0.8263071895424836,
+  "val_j_recommended": 0.7960784313725491
+ },
+ "horizon": {
+  "recommended": 0.5,
+  "youden": 0.046125371009111404,
+  "val_j_youden": 0.9066448801742919,
+  "val_j_recommended": 0.7699346405228759
+ },
+ "proventra": {
+  "recommended": 0.5,
+  "youden": 0.0023572819773107767,
+  "val_j_youden": 0.7248366013071895,
+  "val_j_recommended": 0.6776688453159041
+ },
+ "gbv_ru": {
+  "recommended": 0.99,
+  "youden": 0.043267372995615005,
+  "val_j_youden": 0.7350762527233116,
+  "val_j_recommended": 0.48910675381263613
+ }
+}

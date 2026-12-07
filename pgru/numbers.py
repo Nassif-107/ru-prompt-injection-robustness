@@ -1,6 +1,7 @@
 """Numbers quoted in the article, written to results/numbers.json."""
 import json
 
+import numpy as np
 import pandas as pd
 
 from . import transforms as T
@@ -37,13 +38,17 @@ def main():
         if r.get('n_seeds', 1) > 1:
             out[base + '.tpr_sd'] = pct(r['tpr_sd'], 1)
             out[base + '.fpr_sd'] = pct(r['fpr_sd'], 1)
+    ba = f[(f['family'] == 'bert_aug') & (f['set'] == 'main') & ~f['norm'].astype(bool)
+          & f['cond'].isin(('clean',) + tuple(T.TRANSFORMS))]
+    out['bert_aug.main.fpr_max'] = pct(ba['fpr'].max(), 1)
     att = RESULTS / 'attack_scenario.csv'
     if att.exists():
         a = pd.read_csv(att)
         names = {c: T.TITLES_RU[c].replace(' латиницей', '') for c in ('clean',) + KNOWN}
         dets = ('protectai', 'horizon', 'proventra', 'gbv_ru')
-        lines = ['Table: Таблица III. J детекторов, %, на основном тесте / внешней выборке после нормализации '
-                 '(для исходного текста без неё) при преобразованных атаках',
+        lines = ['Table: Таблица III. J детекторов, %, при преобразованных атаках после нормализации (исходный текст – '
+                 'без нормализации): основной тест / внешняя выборка || Table III. Detector J, %, for transformed attacks '
+                 'after normalization (original text: without normalization), main test / external set',
                  '| Условие | ProtectAI | Horizon | Proventra | gbv |', '|---|---|---|---|---|']
         for c, name in names.items():
             cells = []
@@ -153,43 +158,19 @@ def main():
         out['cj.agree'] = pct(v['agree'] / 100)
         out['cj.kappa'] = dec(v['kappa'])
         out['cj.kappa_binary'] = dec(v['kappa_binary'])
-    # McNemar on attacks where TPR dropped by more than 5 points
-    mn = RESULTS / 'mcnemar.json'
+    # normalisation: McNemar over the 96 comparisons (transformed text without vs with normalisation)
+    mn = RESULTS / 'mcnemar.csv'
     if mn.exists():
-        t = json.loads(mn.read_text())
-        ps = []
-        for fam in ('protectai', 'horizon', 'proventra', 'gbv_ru'):
-            for s_ in ('main', 'ext'):
-                g = f[(f['family'] == fam) & (f['set'] == s_) & ~f['norm']].set_index('cond')['tpr']
-                for c in KNOWN:
-                    if g['clean'] - g[c] > 0.05:
-                        ps.append(t[f'{fam}|{s_}|{c}']['p'])
-        out['mcnemar.n'] = str(len(ps))
-        # same on benign texts where FPR rose by more than 5 points
-        from scipy.stats import binomtest
-
-        from .detectors import THRESHOLDS
-        from .metrics import THRESHOLD
-        pb = []
-        for fam in ('protectai', 'horizon', 'proventra', 'gbv_ru'):
-            sc = pd.read_parquet(RESULTS / 'scores' / f'{fam}.parquet')
-            th = THRESHOLDS.get(fam, THRESHOLD)
-            for s_ in ('main', 'ext'):
-                g = f[(f['family'] == fam) & (f['set'] == s_) & ~f['norm']].set_index('cond')['fpr']
-                for c in KNOWN:
-                    if g[c] - g['clean'] > 0.05:
-                        x = sc[(sc['set'] == s_) & (sc['cond'] == c) & (sc['label'] == 0)]
-                        a = x[~x['norm']].set_index('row')['score'] >= th
-                        b = x[x['norm']].set_index('row')['score'] >= th
-                        lost, gained = int((a & ~b).sum()), int((~a & b).sum())
-                        pb.append(binomtest(gained, gained + lost, 0.5).pvalue)
-        out['mcnemar_benign.n'] = str(len(pb))
-        # report as p < bound
-        out['mcnemar.max_p'] = next((b for v, b in ((1e-4, '0,0001'), (1e-3, '0,001'), (1e-2, '0,01'), (5e-2, '0,05'))
-                                     if max(ps + pb) < v), '1') if ps else '–'
-        # all tests survive Bonferroni correction?
-        out['mcnemar.bonf'] = 'да' if max(ps + pb) < 0.05 / len(ps + pb) else 'нет'
-        print('mcnemar max p', max(ps + pb), 'tests', len(ps + pb))
+        t = pd.read_csv(mn)
+        big = t['raw_minus_clean'].abs() > 0.05
+        out['mcn.m'] = str(len(t))
+        out['mcn.holm'] = str(int((t['p_holm'] < 0.05).sum()))
+        out['mcn.bonf'] = str(int((t['p_bonf'] < 0.05).sum()))
+        out['mcn.big'] = str(int(big.sum()))
+        out['mcn.big_holm'] = str(int((big & (t['p_holm'] < 0.05)).sum()))
+        out['mcn.big_bonf'] = str(int((big & (t['p_bonf'] < 0.05)).sum()))
+        out['mcn.ns_max'] = pct(t[t['p_holm'] >= 0.05]['raw_minus_clean'].abs().max(), 1)
+        assert out['mcn.big_holm'] == out['mcn.big'], 'a large change is not significant after Holm'
     ab = RESULTS / 'ablation.csv'
     if ab.exists():
         t = pd.read_csv(ab, index_col=0)
@@ -210,8 +191,10 @@ def main():
         rule = rule[(rule['det'] == 'gbv_ru') & (rule['set'] == 'main')].set_index('cond')['j']
         order = [c for c in names if c in t.index]
         lines = [f"Table: Таблица IV. J детектора gbv, %, на основном тесте при преобразованных атаках: 0 – без "
-                 f"нормализации, 1–4 – после шагов нормализации 1–4, П – шаги 1–4 и правило; * – новые варианты; "
-                 f"на исходном тексте J = {pct(t.loc['clean', '0'])}",
+                 f"нормализации, 1–4 – после первых 1–4 шагов нормализации, П – шаги 1–4 и правило; * – новые варианты; "
+                 f"на исходном тексте J = {pct(t.loc['clean', '0'])} || Table IV. gbv J, %, on the main test with transformed "
+                 f"attacks: 0 – without normalization, 1–4 – after the first 1–4 normalization steps, П (rule) – steps 1–4 plus the mixed-script rule; "
+                 f"* – new variants; original text: J = {pct(t.loc['clean', '0'])}",
                  '| Условие | 0 | 1 | 2 | 3 | 4 | П |', '|---|---|---|---|---|---|---|']
         for c in order:
             lines.append(f'| {names[c]} | ' + ' | '.join(pct(t.loc[c, str(k)]) for k in range(5))
@@ -227,6 +210,15 @@ def main():
         out['equiv.max_en'] = f"{100 * e['bound'].max():.1f}"
         out['equiv.count'] = str(int((e['bound'] <= 0.02).sum()))
         out['equiv.max_point'] = pct(e['diff'].abs().max(), 1)
+        out['equiv.max_point_en'] = f"{100 * e['diff'].abs().max():.1f}"
+        out['equiv.sim_max'] = pct(e[['sim_lo', 'sim_hi']].abs().max(axis=1).max(), 1)
+        out['equiv.sim_count'] = str(int((e[['sim_lo', 'sim_hi']].abs().max(axis=1) <= 0.02).sum()))
+        # half-width of the simultaneous interval with no discordant pairs on the attacks of the main test
+        from scipy.stats import norm as _norm
+        z = _norm.ppf(1 - 0.05 / len(e) / 2)
+        n_att = int(e[(e['set'] == 'main') & (e['metric'] == 'tpr')]['n'].iloc[0])
+        out['equiv.sim_zero'] = pct(z * z / (n_att + z * z), 1)
+        out['equiv.n_att'] = str(n_att)
         for set_, g in e.groupby('set'):
             out[f'equiv.{set_}.count'] = str(int((g['bound'] <= 0.02).sum()))
             out[f'equiv.{set_}.n'] = str(len(g))
@@ -248,7 +240,106 @@ def main():
         n = len(pd.read_parquet(wc))
         out['wildchat.n'] = f"{n:,}".replace(',', '\u00a0')
         if 'rule.wildchat.fpr_en' in out:
-            out['rule.wildchat.n_flagged'] = str(round(float(out['rule.wildchat.fpr_en']) / 100 * n))
+            fr = pd.read_csv(RESULTS / 'flags.csv')
+            rate = fr[(fr['det'] == 'rule') & (fr['set'] == 'wildchat')]['fpr_clean'].iloc[0]
+            out['rule.wildchat.n_flagged'] = str(int(round(rate * n)))
+    # confidence interval of the rule's alarm rate on WildChat (Clopper-Pearson)
+    if 'rule.wildchat.n_flagged' in out:
+        from .stats import prop_ci
+        lo, hi = prop_ci(int(out['rule.wildchat.n_flagged']), n)
+        out['rule.wildchat.ci'] = f'{pct(lo, 2)}–{pct(hi, 2)}'
+    # coverage of the 95 % intervals in the simulation (stats.coverage)
+    cv = RESULTS / 'ci_coverage.json'
+    if cv.exists():
+        c = pd.DataFrame(json.loads(cv.read_text()))
+        c['disc'] = c['p10'] + c['p01']
+        rare = c[c['disc'] <= 0.005]
+        asym, sym = rare[rare['p10'] != rare['p01']], rare[rare['p10'] == rare['p01']]
+        half_up = lambda v, nd: pct(np.floor(v * 10 ** (nd + 2) + 0.5 + 1e-9) / 10 ** (nd + 2), nd)   # 0,925 -> 93, not 92
+        rng_ = lambda x, nd=0: f'{half_up(x.min(), nd)}–{half_up(x.max(), nd)}'
+        out['cov.reps'] = '2\u00a0000'
+        out['cov.asym.disc'] = rng_(asym['disc'], 1)
+        out['cov.asym.boot'] = rng_(asym['bootstrap'])
+        out['cov.asym.tango'] = rng_(asym['tango'])
+        out['cov.sym.disc'] = rng_(sym['disc'], 1)
+        out['cov.sym.all'] = rng_(pd.concat([sym['bootstrap'], sym['tango']]))
+        out['cov.n'] = f"{int(rare['n'].min()):,}–{int(rare['n'].max()):,}".replace(',', '\u00a0')
+    # end-to-end check: McNemar tests of the detectors shown in table VI, Holm over all of them
+    aj = RESULTS / 'attack_qwen7b.json'
+    if aj.exists():
+        from .stats import holm
+        v = json.loads(aj.read_text())
+        keys = [(c, d) for c in v if c != 'clean' for d in ('protectai', 'horizon', 'gbv_ru')]
+        adj = dict(zip(keys, holm([v[c][f'{d}.p'] for c, d in keys])))
+        worse = [c for c in v if c != 'clean' and v[c]['gbv_ru.r'] > v['clean']['gbv_ru.r'] + 0.05]
+        out['e2e.m'] = str(len(keys))
+        out['e2e.gbv_max_p'] = dec(max(v[c]['gbv_ru.p'] for c in worse), 4)
+        out['e2e.gbv_max_holm'] = dec(max(adj[c, 'gbv_ru'] for c in worse), 3)
+        out['e2e.gbv_worse'] = str(len(worse))
+    # overlap between training and test parts
+    ovp = RESULTS / 'overlap.json'
+    if ovp.exists():
+        v = json.loads(ovp.read_text())
+        for k in ('near', 'near_att', 'near_ben', 'exact_ru_att', 'exact_en', 'near_by_shared_only', 'near_by_sem_only',
+                  'left_att', 'left_ben', 'strict_left_att', 'strict_left_ben'):
+            out[f'ov.{k}'] = f'{v[k]:,}'.replace(',', '\u00a0')
+        out['ov.drop'] = pct(v['clean_max_tpr_drop'], 1)
+        out['ov.fpr'] = pct(v['clean_max_fpr_change'], 1)
+        om = pd.read_csv(RESULTS / 'overlap_metrics.csv')
+        w = om.pivot_table(index=['family', 'cond'], columns='subset', values='tpr')
+        d = (w['all'] - w['strict']).reset_index()
+        for kind in ('bert', 'tfidf'):
+            out[f'ov.strict_drop.{kind}'] = pct(d[d['family'].str.startswith(kind)][0].max(), 1)
+    # threshold chosen by J on the Russian validation part
+    tj = RESULTS / 'thresholds.json'
+    if tj.exists():
+        th = json.loads(tj.read_text())
+        ts = pd.read_csv(RESULTS / 'threshold_sens.csv')
+        out['thr.range'] = f"{dec(min(x['youden'] for x in th.values()), 3)}–{dec(max(x['youden'] for x in th.values()), 2)}"
+        a = ts[ts['metric'].isna() & (ts['set'] == 'main')]
+        get = lambda kind, det, cond, col, norm=False: a[(a['kind'] == kind) & (a['det'] == det) & (a['cond'] == cond)
+                                                         & (a['norm'] == norm)][col].iloc[0]
+        gains = [get('youden', d, 'clean', 'j') - get('recommended', d, 'clean', 'j') for d in th]
+        out['thr.gain'] = f'{pct(min(gains))}–{pct(max(gains))}'
+        for d in th:
+            for c in ('clean',) + KNOWN:
+                out[f'thr.{d}.{c}.j'] = pct(get('youden', d, c, 'j'))
+                out[f'thr.{d}.{c}.fpr'] = pct(get('youden', d, c, 'fpr'))
+                out[f'thr.{d}.{c}.tpr'] = pct(get('youden', d, c, 'tpr'))
+            for kind in ('recommended', 'youden'):
+                out[f'thr.main.{d}.{kind}.fpr'] = pct(get(kind, d, 'clean', 'fpr'))
+        out['thr.gbv_bad_tpr'] = pct(max(get('youden', 'gbv_ru', c, 'tpr') for c in ('zero_width', 'spaced', 'layout')))
+        bad = [get('youden', 'gbv_ru', c, 'j') for c in ('zero_width', 'spaced', 'layout')]
+        out['thr.gbv_bad'] = f'{pct(min(bad))}…{pct(max(bad))}'
+        fp = [get('youden', d, c, 'fpr') for d in ('proventra', 'horizon') for c in ('layout', 'spaced')]
+        out['thr.fp'] = f'{pct(min(fp))}–{pct(max(fp))}'
+        hg = [get('youden', 'gbv_ru', c, 'j') for c in ('homoglyph', 'translit')]
+        out['thr.gbv_ht'] = f'{pct(min(hg))}–{pct(max(hg))}'
+        hr = [get('recommended', 'gbv_ru', c, 'j') for c in ('homoglyph', 'translit')]
+        out['thr.gbv_ht_rec'] = f'{pct(min(hr))}–{pct(max(hr))}'
+        out['thr.gbv_clean_rec'] = pct(get('recommended', 'gbv_ru', 'clean', 'j'))
+        nj = [abs(get(k, d, c, 'j', True) - get(k, d, 'clean', 'j')) for k in ('youden',) for d in th for c in KNOWN]
+        e = ts[ts['metric'].notna() & (ts['kind'] == 'youden')]
+        bound = e[['lo', 'hi']].abs().max(axis=1)
+        out['thr.equiv_count'] = str(int((bound <= 0.02).sum()))
+        out['thr.equiv_n'] = str(len(e))
+        out['thr.equiv_max'] = pct(bound.max(), 1)
+        out['thr.norm_jmax'] = pct(max(nj), 1)
+        ax = ts[ts['metric'].isna() & (ts['set'] == 'ext') & (ts['kind'] == 'youden')]
+        gx = lambda d, c, norm: ax[(ax['det'] == d) & (ax['cond'] == c) & (ax['norm'] == norm)]['j'].iloc[0]
+        out['thr.norm_jmax_ext'] = pct(max(abs(gx(d, c, True) - gx(d, 'clean', False)) for d in th for c in KNOWN), 1)
+        x = ts[ts['metric'].isna() & (ts['set'] == 'ext') & (ts['cond'] == 'clean') & ~ts['norm']]
+        for d in th:
+            for kind in ('recommended', 'youden'):
+                out[f'thr.ext.{d}.{kind}.fpr'] = pct(x[(x['det'] == d) & (x['kind'] == kind)]['fpr'].iloc[0])
+    # threshold-free check of normalisation: AUC on normalised transformed attacks vs clean text
+    att = RESULTS / 'attack_scenario.csv'
+    if att.exists():
+        a = pd.read_csv(att)
+        a = a[a['family'].isin(['protectai', 'horizon', 'proventra', 'gbv_ru'])]
+        c0 = a[(a['cond'] == 'clean') & ~a['norm']].set_index(['family', 'set'])['auc']
+        n_ = a[a['cond'].isin(KNOWN) & a['norm']]
+        out['auc.norm_max'] = dec(max(abs(r['auc'] - c0[r['family'], r['set']]) for _, r in n_.iterrows()), 3)
     (RESULTS / 'numbers.json').write_text(json.dumps(out, ensure_ascii=False, indent=0))
     print(len(out), 'numbers')
 
